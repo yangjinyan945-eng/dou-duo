@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>豆包-多多</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  background: #111;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+#app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* 竖排（默认） */
+#container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 6px;
+  overflow: hidden;
+}
+/* haha */
+/* 横排 */
+#container.horizontal {
+  flex-direction: row;
+}
+
+.win {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 拖动条 */
+.resizer {
+  background: #333;
+  position: relative;
+  z-index: 5;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+/* 竖排时拖动条是水平的 */
+#container:not(.horizontal) .resizer {
+  height: 10px;
+  width: 100%;
+  cursor: row-resize;
+}
+
+/* 横排时拖动条是垂直的 */
+#container.horizontal .resizer {
+  width: 10px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.resizer:hover {
+  background: #666;
+}
+
+.resizer.active {
+  background: #007bff;
+}
+
+/* 拖动时的全局覆盖层 - 防止iframe干扰 */
+#dragOverlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9999;
+}
+
+body.resizing #dragOverlay {
+  display: block;
+}
+
+body.resizing {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.resizing #container:not(.horizontal) {
+  cursor: row-resize;
+}
+body.resizing #container.horizontal {
+  cursor: col-resize;
+}
+
+/* 美化色条：红 / 绿 / 蓝 */
+.color-bar {
+  height: 6px;
+  width: 100%;
+  flex-shrink: 0;
+}
+.win:nth-child(1) .color-bar { background: #ff416c; }
+.win:nth-child(3) .color-bar { background: #34c759; }
+.win:nth-child(5) .color-bar { background: #007bff; }
+
+iframe {
+  flex: 1;
+  border: none;
+  background: #000;
+  width: 100%;
+}
+
+.close {
+  position: absolute;
+  top: 48px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(145deg, #444, #222);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+  transition: all 0.2s ease;
+}
+.close:hover {
+  background: linear-gradient(145deg, #c44, #822);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.2);
+}
+.close:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+
+#addBtn {
+  position: absolute;
+  top: 88px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(145deg, #3b76f0, #2563eb);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  font-size: 18px;
+  cursor: pointer;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+  transition: all 0.2s ease;
+}
+#addBtn:hover {
+  background: linear-gradient(145deg, #4a86ff, #3b76f0);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
+}
+#addBtn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+
+/* 横竖屏切换按钮 */
+#toggleBtn {
+  position: absolute;
+  top: 128px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(145deg, #9b59b6, #7986cb);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+  transition: all 0.2s ease;
+}
+#toggleBtn:hover {
+  background: linear-gradient(145deg, #b066cc, #9b59b6);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+#toggleBtn:active {
+  transform: translateY(1px);
+}
+
+/* 便签按钮 */
+#stickyBtn {
+  position: absolute;
+  top: 168px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(145deg, #f39c12, #d68910);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+  transition: all 0.2s ease;
+}
+#stickyBtn:hover {
+  background: linear-gradient(145deg, #f4b642, #f39c12);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
+}
+#stickyBtn:active {
+  transform: translateY(1px);
+}
+
+/* 便签最小化后的圆形按钮 */
+#stickyRestoreBtn {
+  position: absolute;
+  top: 248px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(145deg, #8c9eff, #7986cb);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  font-size: 16px;
+  cursor: pointer;
+  z-index: 20;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+  transition: all 0.2s ease;
+}
+#stickyRestoreBtn:hover {
+  background: linear-gradient(145deg, #a4b3ff, #8c9eff);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
+}
+#stickyRestoreBtn:active {
+  transform: translateY(1px);
+}
+
+/* 翻译按钮 */
+#translateBtn {
+  position: absolute;
+  top: 208px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(145deg, #1abc9c, #16a085);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+  transition: all 0.2s ease;
+}
+#translateBtn:hover {
+  background: linear-gradient(145deg, #1dd1a1, #1abc9c);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
+}
+#translateBtn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+
+/* 翻译窗口 - 简洁流畅 */
+#translateWin {
+  position: fixed;
+  width: 80%;
+  max-width: 600px;
+  height: 300px;
+  background: linear-gradient(145deg, #2c2c2c, #1a1a1a);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.2);
+  border-radius: 12px;
+  z-index: 1001;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+#translateHeader {
+  height: 34px;
+  background: linear-gradient(145deg, #1abc9c, #16a085);
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#translateTitle {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: white;
+  letter-spacing: 0.5px;
+}
+
+#translateClear,
+#translateMinimize,
+#translateClose {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  font-size: 16px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  transition: all 0.2s ease;
+  z-index: 1002;
+}
+
+#translateClear:hover {
+  background: rgba(255,80,80,0.6);
+  transform: scale(1.1);
+}
+
+#translateMinimize:hover {
+  background: rgba(255,255,255,0.2);
+  transform: scale(1.1);
+}
+
+#translateClose:hover {
+  background: rgba(255,80,80,0.6);
+  transform: scale(1.1);
+}
+
+#translateContainer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+/* 翻译窗口最小化后的圆形按钮 */
+#translateRestoreBtn {
+  position: absolute;
+  top: 248px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(145deg, #1dd1a1, #1abc9c);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  font-size: 16px;
+  cursor: pointer;
+  z-index: 20;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+  transition: all 0.2s ease;
+}
+#translateRestoreBtn:hover {
+  background: linear-gradient(145deg, #26e2b0, #1dd1a1);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.4);
+}
+#translateRestoreBtn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+
+/* 便签 - 简洁流畅 */
+#sticky {
+  position: fixed;
+  width: 320px;
+  height: 240px;
+  background: linear-gradient(145deg, #f5f5f5, #e8e8e8);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15), 0 2px 8px rgba(0,0,0,0.1);
+  border-radius: 8px;
+  z-index: 1000;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+}
+
+#stickyHeader {
+  height: 40px;
+  background: linear-gradient(145deg, #8c9eff, #7986cb);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stickyTitle {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #37474f;
+  letter-spacing: 0.3px;
+}
+
+#stickyMinimize,
+#stickyClose {
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: #37474f;
+  cursor: pointer;
+  font-size: 18px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  transition: all 0.2s ease;
+}
+
+#stickyMinimize:hover,
+#stickyClose:hover {
+  background: rgba(255,255,255,0.4);
+  transform: scale(1.1);
+}
+
+#stickyContent {
+  flex: 1;
+  padding: 14px;
+  border: none;
+  background: transparent;
+  resize: none;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #455a64;
+  outline: none;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.empty {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 24px;
+  font-weight: bold;
+  background: linear-gradient(90deg, #ff416c, #ff4b2b, #ffdd00, #00ff88, #00d4ff, #9b59b6);
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rainbow 3s ease infinite;
+}
+
+@keyframes rainbow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+</style>
+</head>
+
+<body>
+
+<div id="app">
+  <!-- 拖动覆盖层 - 防止iframe干扰 -->
+  <div id="dragOverlay"></div>
+  
+  <button id="addBtn">＋</button>
+  <button id="toggleBtn">竖</button>
+  <button id="stickyBtn">签</button>
+  <button id="translateBtn">翻</button>
+  <button id="stickyRestoreBtn">📝</button>
+  
+  <!-- 便签 -->
+  <div id="sticky">
+    <div id="stickyHeader">
+      <span id="stickyTitle">便签</span>
+      <button id="stickyMinimize">−</button>
+      <button id="stickyClose">✕</button>
+    </div>
+    <textarea id="stickyContent" placeholder="在这里记点什么..."></textarea>
+  </div>
+  
+  <!-- 翻译窗口 -->
+  <div id="translateWin">
+    <div id="translateHeader">
+      <span id="translateTitle">翻译</span>
+      <button id="translateClear" style="width:32px;height:32px;border:none;background:transparent;color:#fff;cursor:pointer;font-size:18px;border-radius:6px;display:flex;align-items:center;justify-content:center;margin-right:8px;transition:background 0.15s;">🗑</button>
+      <button id="translateMinimize">−</button>
+      <button id="translateClose">✕</button>
+    </div>
+    <div id="translateContainer">
+      <div style="display:flex;flex-direction:column;height:100%;padding:12px;gap:10px;">
+        <div style="display:flex;flex-direction:column;flex:1;">
+          <div style="font-size:12px;color:#aaa;margin-bottom:6px;">英文</div>
+          <textarea id="translateInput" placeholder="输入要翻译的英文..." 
+            style="flex:1;width:100%;padding:10px;border:1px solid #444;border-radius:8px;background:#2a2a2a;color:#fff;resize:none;outline:none;"></textarea>
+        </div>
+        <div style="display:flex;flex-direction:column;flex:1;">
+          <div style="font-size:12px;color:#aaa;margin-bottom:6px;">中文</div>
+          <textarea id="translateOutput" placeholder="输入要翻译的中文..." 
+            style="flex:1;width:100%;padding:10px;border:1px solid #444;border-radius:8px;background:#2a2a2a;color:#fff;resize:none;outline:none;"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+  <button id="translateRestoreBtn">🌐</button>
+  
+  <div id="container">
+    <div class="win" style="background:#2C2C2C;">
+      <div class="color-bar"></div>
+      <button class="close">✕</button>
+      <iframe src="https://www.doubao.com/"></iframe>
+    </div>
+    <div class="resizer"></div>
+    <div class="win">
+      <div class="color-bar"></div>
+      <button class="close">✕</button>
+      <iframe src="https://www.doubao.com/"></iframe>
+    </div>
+  </div>
+
+  <div class="empty">请点击加号，增加窗口</div>
+</div>
+
+<script>
+const container = document.getElementById('container');
+const addBtn = document.getElementById('addBtn');
+const toggleBtn = document.getElementById('toggleBtn');
+const stickyBtn = document.getElementById('stickyBtn');
+const sticky = document.getElementById('sticky');
+const stickyHeader = document.getElementById('stickyHeader');
+const stickyContent = document.getElementById('stickyContent');
+const stickyMinimize = document.getElementById('stickyMinimize');
+const stickyClose = document.getElementById('stickyClose');
+const stickyRestoreBtn = document.getElementById('stickyRestoreBtn');
+const translateBtn = document.getElementById('translateBtn');
+const translateWin = document.getElementById('translateWin');
+const translateHeader = document.getElementById('translateHeader');
+const translateMinimize = document.getElementById('translateMinimize');
+const translateClose = document.getElementById('translateClose');
+const translateRestoreBtn = document.getElementById('translateRestoreBtn');
+const translateInput = document.getElementById('translateInput');
+const translateOutput = document.getElementById('translateOutput');
+const translateClear = document.getElementById('translateClear');
+const empty = document.querySelector('.empty');
+const dragOverlay = document.getElementById('dragOverlay');
+
+// 翻译相关
+let isTranslateDragging = false;
+let translateDragOffsetX = 0;
+let translateDragOffsetY = 0;
+let translateOriginalX = 0;
+let translateOriginalY = 0;
+
+// 加载翻译窗口数据
+function loadTranslateData() {
+  try {
+    // 总是在翻按钮左下方打开
+    const btnRect = translateBtn.getBoundingClientRect();
+    // 计算窗口宽度
+    const winWidth = Math.min(window.innerWidth * 0.8, 600);
+    // 位置：紧贴翻按钮的左下方
+    translateOriginalX = btnRect.left - winWidth + btnRect.width; // 右边缘对齐翻按钮
+    translateOriginalY = btnRect.bottom + 3;
+    translateWin.style.left = translateOriginalX + 'px';
+    translateWin.style.top = translateOriginalY + 'px';
+    // 默认不显示
+    translateWin.style.display = 'none';
+    translateRestoreBtn.style.display = 'none';
+  } catch (e) {}
+}
+
+// 显示翻译窗口
+function showTranslate() {
+  const btnRect = translateBtn.getBoundingClientRect();
+  // 计算窗口宽度
+  const winWidth = Math.min(window.innerWidth * 0.8, 600);
+  // 位置：紧贴翻按钮的左下方
+  translateOriginalX = btnRect.left - winWidth + btnRect.width; // 右边缘对齐翻按钮
+  translateOriginalY = btnRect.bottom + 3;
+  translateWin.style.left = translateOriginalX + 'px';
+  translateWin.style.top = translateOriginalY + 'px';
+  translateWin.style.display = 'flex';
+  translateRestoreBtn.style.display = 'none';
+}
+
+// 最小化翻译窗口
+function minimizeTranslate() {
+  translateOriginalX = parseInt(translateWin.style.left) || window.innerWidth - 420;
+  translateOriginalY = parseInt(translateWin.style.top) || 100;
+  translateWin.style.display = 'none';
+  translateRestoreBtn.style.display = 'flex';
+}
+
+// 恢复翻译窗口
+function restoreTranslate() {
+  translateWin.style.left = translateOriginalX + 'px';
+  translateWin.style.top = translateOriginalY + 'px';
+  translateWin.style.display = 'flex';
+  translateRestoreBtn.style.display = 'none';
+}
+
+// 关闭翻译窗口
+function closeTranslate() {
+  translateWin.style.display = 'none';
+  translateRestoreBtn.style.display = 'none';
+}
+
+// 翻译窗口拖动开始
+translateHeader.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  isTranslateDragging = true;
+  const rect = translateWin.getBoundingClientRect();
+  translateDragOffsetX = e.clientX - rect.left;
+  translateDragOffsetY = e.clientY - rect.top;
+  translateHeader.setPointerCapture(e.pointerId);
+  e.preventDefault();
+  e.stopPropagation();
+});
+
+// 翻译窗口拖动
+document.addEventListener('pointermove', (e) => {
+  if (!isTranslateDragging) return;
+  const newX = e.clientX - translateDragOffsetX;
+  const newY = e.clientY - translateDragOffsetY;
+  translateWin.style.left = newX + 'px';
+  translateWin.style.top = newY + 'px';
+});
+
+// 翻译窗口拖动结束
+document.addEventListener('pointerup', (e) => {
+  if (!isTranslateDragging) return;
+  isTranslateDragging = false;
+  try {
+    translateHeader.releasePointerCapture(e.pointerId);
+  } catch (e) {}
+  translateOriginalX = parseInt(translateWin.style.left) || 0;
+  translateOriginalY = parseInt(translateWin.style.top) || 0;
+});
+
+document.addEventListener('pointercancel', () => {
+  isTranslateDragging = false;
+});
+
+// 翻译按钮点击
+translateBtn.addEventListener('click', () => {
+  if (translateWin.style.display === 'none' || translateWin.style.display === '') {
+    if (translateRestoreBtn.style.display === 'flex') {
+      restoreTranslate();
+    } else {
+      showTranslate();
+    }
+  } else {
+    closeTranslate();
+  }
+});
+
+// 翻译最小化按钮
+translateMinimize.addEventListener('click', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  minimizeTranslate();
+});
+
+// 翻译关闭按钮
+translateClose.addEventListener('click', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  closeTranslate();
+});
+
+// 翻译恢复按钮点击
+translateRestoreBtn.addEventListener('click', () => {
+  restoreTranslate();
+});
+
+// 判断是否是中文
+function isChinese(text) {
+  return /[\u4e00-\u9fa5]/.test(text);
+}
+
+// 翻译功能 - 支持中英文互译
+async function translateText(text, from, to) {
+  try {
+    const response = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`);
+    const data = await response.json();
+    if (data.responseStatus === 200) {
+      return data.responseData.translatedText;
+    } else {
+      throw new Error(data.responseDetails || '翻译失败');
+    }
+  } catch (error) {
+    console.error('翻译错误:', error);
+    return '翻译错误，请检查网络';
+  }
+}
+
+// 防抖函数
+let translateTimer = null;
+let isTranslating = false;
+let currentEditing = null; // 当前正在编辑的输入框
+
+// 自动翻译函数 - 英文到中文
+async function autoTranslateEnToZh() {
+  if (isTranslating || currentEditing === 'zh') return;
+  const text = translateInput.value.trim();
+  if (!text) {
+    translateOutput.value = '';
+    return;
+  }
+  isTranslating = true;
+  currentEditing = 'en';
+  translateOutput.value = '翻译中...';
+  const result = await translateText(text, 'en', 'zh-CN');
+  translateOutput.value = result;
+  isTranslating = false;
+  setTimeout(() => { currentEditing = null; }, 100);
+}
+
+// 自动翻译函数 - 中文到英文
+async function autoTranslateZhToEn() {
+  if (isTranslating || currentEditing === 'en') return;
+  const text = translateOutput.value.trim();
+  if (!text) {
+    translateInput.value = '';
+    return;
+  }
+  isTranslating = true;
+  currentEditing = 'zh';
+  translateInput.value = '翻译中...';
+  const result = await translateText(text, 'zh-CN', 'en');
+  translateInput.value = result;
+  isTranslating = false;
+  setTimeout(() => { currentEditing = null; }, 100);
+}
+
+// 监听英文输入框变化
+translateInput.addEventListener('input', () => {
+  if (translateTimer) clearTimeout(translateTimer);
+  translateTimer = setTimeout(() => {
+    autoTranslateEnToZh();
+  }, 200);
+});
+
+// 监听英文输入框粘贴
+translateInput.addEventListener('paste', () => {
+  if (translateTimer) clearTimeout(translateTimer);
+  setTimeout(() => {
+    autoTranslateEnToZh();
+  }, 50);
+});
+
+// 监听中文输入框变化
+translateOutput.addEventListener('input', () => {
+  if (translateTimer) clearTimeout(translateTimer);
+  translateTimer = setTimeout(() => {
+    autoTranslateZhToEn();
+  }, 200);
+});
+
+// 监听中文输入框粘贴
+translateOutput.addEventListener('paste', () => {
+  if (translateTimer) clearTimeout(translateTimer);
+  setTimeout(() => {
+    autoTranslateZhToEn();
+  }, 50);
+});
+
+// 清屏按钮
+translateClear.addEventListener('click', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  translateInput.value = '';
+  translateOutput.value = '';
+});
+
+// 初始化翻译窗口
+loadTranslateData();
+
+// 便签相关
+const STORAGE_KEY = 'doubao_sticky';
+let isStickyDragging = false;
+let stickyDragOffsetX = 0;
+let stickyDragOffsetY = 0;
+let stickyOriginalX = 0;
+let stickyOriginalY = 0;
+
+// 加载便签数据
+function loadStickyData() {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    if (data.content) stickyContent.value = data.content;
+    if (data.x !== undefined && data.y !== undefined) {
+      sticky.style.left = data.x + 'px';
+      sticky.style.top = data.y + 'px';
+      stickyOriginalX = data.x;
+      stickyOriginalY = data.y;
+    } else {
+      stickyOriginalX = Math.floor(window.innerWidth / 2 - 160);
+      stickyOriginalY = Math.floor(window.innerHeight / 2 - 120);
+      sticky.style.left = stickyOriginalX + 'px';
+      sticky.style.top = stickyOriginalY + 'px';
+    }
+    if (data.minimized) {
+      sticky.style.display = 'none';
+      stickyRestoreBtn.style.display = 'flex';
+    }
+    if (data.visible && !data.minimized) {
+      sticky.style.display = 'flex';
+      stickyRestoreBtn.style.display = 'none';
+    }
+  } catch (e) {}
+}
+
+// 保存便签数据
+function saveStickyData() {
+  try {
+    const data = {
+      content: stickyContent.value,
+      x: parseInt(sticky.style.left) || 0,
+      y: parseInt(sticky.style.top) || 0,
+      originalX: stickyOriginalX,
+      originalY: stickyOriginalY,
+      minimized: sticky.style.display === 'none' && stickyRestoreBtn.style.display === 'flex',
+      visible: sticky.style.display !== 'none' || stickyRestoreBtn.style.display === 'flex'
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+
+// 显示便签
+function showSticky() {
+  sticky.style.display = 'flex';
+  stickyRestoreBtn.style.display = 'none';
+  sticky.style.left = stickyOriginalX + 'px';
+  sticky.style.top = stickyOriginalY + 'px';
+  saveStickyData();
+}
+
+// 最小化便签 - 隐藏便签，显示恢复按钮
+function minimizeSticky() {
+  stickyOriginalX = parseInt(sticky.style.left) || 0;
+  stickyOriginalY = parseInt(sticky.style.top) || 0;
+  sticky.style.display = 'none';
+  stickyRestoreBtn.style.display = 'flex';
+  saveStickyData();
+}
+
+// 恢复便签 - 从最小化状态恢复到原位置
+function restoreSticky() {
+  sticky.style.display = 'flex';
+  stickyRestoreBtn.style.display = 'none';
+  sticky.style.left = stickyOriginalX + 'px';
+  sticky.style.top = stickyOriginalY + 'px';
+  saveStickyData();
+}
+
+// 关闭便签 - 完全隐藏
+function closeSticky() {
+  sticky.style.display = 'none';
+  stickyRestoreBtn.style.display = 'none';
+  saveStickyData();
+}
+
+// 便签拖动开始
+stickyHeader.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  isStickyDragging = true;
+  const rect = sticky.getBoundingClientRect();
+  stickyDragOffsetX = e.clientX - rect.left;
+  stickyDragOffsetY = e.clientY - rect.top;
+  stickyHeader.setPointerCapture(e.pointerId);
+  e.preventDefault();
+  e.stopPropagation();
+});
+
+// 便签拖动
+document.addEventListener('pointermove', (e) => {
+  if (!isStickyDragging) return;
+  const newX = e.clientX - stickyDragOffsetX;
+  const newY = e.clientY - stickyDragOffsetY;
+  sticky.style.left = newX + 'px';
+  sticky.style.top = newY + 'px';
+});
+
+// 便签拖动结束
+document.addEventListener('pointerup', (e) => {
+  if (!isStickyDragging) return;
+  isStickyDragging = false;
+  try {
+    stickyHeader.releasePointerCapture(e.pointerId);
+  } catch (e) {}
+  stickyOriginalX = parseInt(sticky.style.left) || 0;
+  stickyOriginalY = parseInt(sticky.style.top) || 0;
+  saveStickyData();
+});
+
+document.addEventListener('pointercancel', () => {
+  isStickyDragging = false;
+});
+
+// 便签按钮点击 - 只做打开/关闭
+stickyBtn.addEventListener('click', () => {
+  if (sticky.style.display === 'none' || sticky.style.display === '') {
+    if (stickyRestoreBtn.style.display === 'flex') {
+      restoreSticky();
+    } else {
+      showSticky();
+    }
+  } else {
+    closeSticky();
+  }
+});
+
+// 最小化按钮
+stickyMinimize.addEventListener('click', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  minimizeSticky();
+});
+
+// 关闭按钮
+stickyClose.addEventListener('click', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  closeSticky();
+});
+
+// 恢复按钮点击
+stickyRestoreBtn.addEventListener('click', () => {
+  restoreSticky();
+});
+
+// 便签内容改变时自动保存
+stickyContent.addEventListener('input', saveStickyData);
+
+// 初始化便签
+loadStickyData();
+
+let nextTargetIndex = 1;
+let isHorizontal = false;
+
+// 拖动相关变量
+let isResizing = false;
+let currentResizer = null;
+let prevWin = null;
+let nextWin = null;
+let startPos = 0;
+let prevSize = 0;
+let nextSize = 0;
+
+function updateWinBg() {
+  const wins = container.querySelectorAll('.win');
+  wins.forEach((win, index) => {
+    if (index === 0) win.style.background = '#2C2C2C';
+    else if (index === 2) win.style.background = '#573023';
+    else win.style.background = '';
+  });
+}
+
+function updateUI() {
+  const wins = container.querySelectorAll('.win');
+  if (wins.length === 0) {
+    container.style.display = 'none';
+    empty.style.display = 'flex';
+    addBtn.style.display = 'flex';
+    toggleBtn.style.display = 'flex';
+  } else {
+    container.style.display = 'flex';
+    empty.style.display = 'none';
+  }
+  addBtn.style.display = wins.length >= 3 ? 'none' : 'flex';
+  updateWinBg();
+  updateResizers();
+}
+
+// 更新拖动条：在窗口之间添加拖动条
+function updateResizers() {
+  // 移除所有现有拖动条
+  container.querySelectorAll('.resizer').forEach(r => r.remove());
+  
+  const wins = Array.from(container.querySelectorAll('.win'));
+  if (wins.length < 2) return;
+  
+  // 在窗口之间添加拖动条
+  for (let i = 0; i < wins.length - 1; i++) {
+    const resizer = document.createElement('div');
+    resizer.className = 'resizer';
+    wins[i].after(resizer);
+    setupResizer(resizer);
+  }
+  
+  // 重新分配flex比例
+  wins.forEach(win => {
+    win.style.flex = '1';
+  });
+}
+
+// 设置拖动条事件 - 使用pointer events
+function setupResizer(resizer) {
+  resizer.addEventListener('pointerdown', startResize);
+}
+
+function startResize(e) {
+  // 确保是左键点击
+  if (e.button !== 0) return;
+  
+  isResizing = true;
+  currentResizer = e.target;
+  currentResizer.classList.add('active');
+  document.body.classList.add('resizing');
+  
+  // 捕获pointer事件
+  currentResizer.setPointerCapture(e.pointerId);
+  
+  // 找到前后两个窗口
+  prevWin = currentResizer.previousElementSibling;
+  nextWin = currentResizer.nextElementSibling;
+  
+  if (!prevWin || !nextWin) return;
+  
+  // 记录起始位置和当前尺寸
+  if (isHorizontal) {
+    startPos = e.clientX;
+    prevSize = prevWin.getBoundingClientRect().width;
+    nextSize = nextWin.getBoundingClientRect().width;
+  } else {
+    startPos = e.clientY;
+    prevSize = prevWin.getBoundingClientRect().height;
+    nextSize = nextWin.getBoundingClientRect().height;
+  }
+  
+  // 防止选中文字
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+// 使用pointer move事件
+function handlePointerMove(e) {
+  if (!isResizing) return;
+  
+  let delta;
+  if (isHorizontal) {
+    delta = e.clientX - startPos;
+  } else {
+    delta = e.clientY - startPos;
+  }
+  
+  const newPrevSize = prevSize + delta;
+  const newNextSize = nextSize - delta;
+  
+  // 最小尺寸限制
+  const minSize = 80;
+  if (newPrevSize < minSize || newNextSize < minSize) return;
+  
+  const total = newPrevSize + newNextSize;
+  const prevRatio = newPrevSize / total;
+  const nextRatio = newNextSize / total;
+  
+  prevWin.style.flex = prevRatio.toString();
+  nextWin.style.flex = nextRatio.toString();
+}
+
+function handlePointerUp(e) {
+  if (!isResizing) return;
+  
+  isResizing = false;
+  if (currentResizer) {
+    currentResizer.classList.remove('active');
+    currentResizer.releasePointerCapture(e.pointerId);
+  }
+  document.body.classList.remove('resizing');
+  
+  // 清理引用
+  currentResizer = null;
+  prevWin = null;
+  nextWin = null;
+}
+
+// 全局事件监听
+document.addEventListener('pointermove', handlePointerMove);
+document.addEventListener('pointerup', handlePointerUp);
+document.addEventListener('pointercancel', handlePointerUp);
+
+// 切换横竖屏
+toggleBtn.onclick = () => {
+  isHorizontal = !isHorizontal;
+  if (isHorizontal) {
+    container.classList.add('horizontal');
+    toggleBtn.textContent = '横';
+  } else {
+    container.classList.remove('horizontal');
+    toggleBtn.textContent = '竖';
+  }
+  updateResizers();
+};
+
+function interceptLinks() {
+  const wins = container.querySelectorAll('.win');
+  if (wins.length === 0) return;
+  const firstIframe = wins[0].querySelector('iframe');
+  if (!firstIframe.contentWindow) return;
+
+  try {
+    const doc = firstIframe.contentDocument || firstIframe.contentWindow.document;
+    doc.querySelectorAll('a').forEach(a => {
+      a.target = '_self';
+      a.onclick = function (e) {
+        e.preventDefault();
+        const href = this.href;
+        if (!href) return;
+
+        const wins = container.querySelectorAll('.win');
+        if (wins.length < 2) return;
+        if (nextTargetIndex >= wins.length) nextTargetIndex = 1;
+
+        const targetWin = wins[nextTargetIndex];
+        const iframe = targetWin.querySelector('iframe');
+        iframe.src = href;
+        nextTargetIndex++;
+      };
+    });
+  } catch (e) {}
+}
+
+// 初始化窗口
+function initWin(win) {
+  const closeBtn = win.querySelector('.close');
+  closeBtn.onclick = () => { 
+    win.remove(); 
+    updateUI();
+  };
+  const iframe = win.querySelector('iframe');
+  iframe.onload = interceptLinks;
+}
+
+document.querySelectorAll('.win').forEach(initWin);
+
+// 新增窗口
+addBtn.onclick = () => {
+  const wins = container.querySelectorAll('.win');
+  if (wins.length >= 3) return;
+
+  const win = document.createElement('div');
+  win.className = 'win';
+  win.innerHTML = `
+    <div class="color-bar"></div>
+    <button class="close">✕</button>
+    <iframe src="https://www.doubao.com/"></iframe>
+  `;
+
+  container.appendChild(win);
+  initWin(win);
+  updateUI();
+};
+
+setInterval(interceptLinks, 1000);
+updateUI();
+</script>
+</body>
+</html>
